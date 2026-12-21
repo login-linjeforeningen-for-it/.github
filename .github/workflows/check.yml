@@ -1,0 +1,22 @@
+name: Check
+
+on:
+  workflow_call:
+
+jobs:
+  check:
+    name: Check
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+
+      - name: Verify
+        run: |
+          mapfile -t PACKAGES < <(find . -name package.json -not -path "*/node_modules/*" -not -path "*/dist/*")
+          for PACKAGE in "${PACKAGES[@]}"; do
+            docker run --rm -v "$PWD:/app" -w "/app/$(dirname "$PACKAGE")" oven/bun:1.5.0-alpine \
+              sh -ec 'bun install --frozen-lockfile && bun run --if-present verify'
+          done

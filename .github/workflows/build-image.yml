@@ -14,8 +14,12 @@ on:
         value: ${{ jobs.build.outputs.image-tag }}
 
 jobs:
+  check:
+    uses: ./.github/workflows/check.yml
+
   build:
     name: Build & Push
+    needs: check
     runs-on: ubuntu-24.04
     permissions:
       contents: read
