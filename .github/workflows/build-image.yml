@@ -60,6 +60,8 @@ jobs:
           mapfile -t DOCKERFILES < <(find . -name "Dockerfile" -not -path "*/node_modules/*")
           [ ${#DOCKERFILES[@]} -eq 0 ] && { echo "::error::No Dockerfiles found"; exit 1; }
 
+          PUSH=()
+          BLOCKED=0
           for DOCKERFILE in "${DOCKERFILES[@]}"; do
             DIR=$(dirname "$DOCKERFILE")
             if [ "$DIR" = "." ]; then SERVICE="$REPO_NAME"; IMAGE="ghcr.io/$REPO_OWNER/$REPO_NAME"
@@ -78,10 +80,13 @@ jobs:
               cves --only-severity critical --only-fixed --exit-code archive:///image.tar || SCAN=$?
             case $SCAN in
               0) ;;
-              2) echo "::warning::$SERVICE has critical holes that are fixed in a newer version" ;;
+              2) BLOCKED=1
+                 echo "::error::$SERVICE has critical holes with a fix. Update the packages or base image named in the scan above and push again. No image was pushed." ;;
               *) echo "::warning::$SERVICE was not scanned, Docker Scout stopped with code $SCAN" ;;
             esac
 
-            docker push "$IMAGE:$TAG"
-            docker push "$IMAGE:$SHA"
+            PUSH+=("$IMAGE:$TAG" "$IMAGE:$SHA")
           done
+
+          [ "$BLOCKED" -eq 0 ] || exit 1
+          for REF in "${PUSH[@]}"; do docker push "$REF"; done
